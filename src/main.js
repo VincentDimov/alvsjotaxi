@@ -4,7 +4,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
 import Lenis from 'lenis';
-import { carSVG } from './car.js';
 
 gsap.registerPlugin(ScrollTrigger, SplitText, MotionPathPlugin);
 
@@ -13,8 +12,28 @@ const $$ = (s, c = document) => [...c.querySelectorAll(s)];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PHONE = '+46735671697';
 
-/* cars */
-$$('[data-car]').forEach((el) => (el.innerHTML = carSVG()));
+/* theme */
+const themeBtn = $('.theme');
+const metaTheme = $('meta[name="theme-color"]');
+const applyTheme = (t) => {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('theme', t);
+  metaTheme.content = t === 'light' ? '#f5f1e8' : '#07070a';
+  themeBtn.setAttribute('aria-label', t === 'light' ? 'Byt till mörkt tema' : 'Byt till ljust tema');
+};
+applyTheme(document.documentElement.dataset.theme || 'dark');
+themeBtn.addEventListener('click', (e) => {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  if (!document.startViewTransition || reduced) return applyTheme(next);
+  const x = e.clientX || innerWidth - 60, y = e.clientY || 40;
+  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(() => applyTheme(next)).ready.then(() => {
+    document.documentElement.animate(
+      { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+      { duration: 700, easing: 'cubic-bezier(.7,0,.2,1)', pseudoElement: '::view-transition-new(root)' }
+    );
+  });
+});
 
 /* clock + year */
 const clock = $('[data-clock]');
@@ -136,7 +155,7 @@ form.addEventListener('submit', (e) => {
     `Till: ${d.to}`,
     `När: ${d.date} kl ${d.time}`,
     `Resenärer: ${d.pax}`,
-    d.flight && `Flyg: ${d.flight}`,
+    d.phone && `Telefon: ${d.phone}`,
     extras.length && `Önskemål: ${extras.join(', ')}`,
     `Namn: ${d.name}`,
   ].filter(Boolean).join('\n');
@@ -199,8 +218,8 @@ function intro() {
     .from('.skyline--far', { yPercent: 30, opacity: 0, duration: 1.6, ease: 'power3.out' }, 0)
     .from('.skyline--near', { yPercent: 40, opacity: 0, duration: 1.6, ease: 'power3.out' }, 0.1)
     .from('.moon', { y: 60, opacity: 0, duration: 2, ease: 'power3.out' }, 0)
-    .from('.car--hero', { x: () => -window.innerWidth * 1.2, duration: 2.2, ease: 'expo.out' }, 0.2)
-    .from('.beam', { opacity: 0, scaleX: 0.3, duration: 1.2, ease: 'power2.out' }, 1.2)
+    .from('.carwrap', { x: () => window.innerWidth, duration: 2.2, ease: 'expo.out' }, 0.2)
+    .from('.beam', { autoAlpha: 0, scaleX: 0.3, duration: 1.2, ease: 'power2.out' }, 1.2)
     .from('.hero__scroll', { opacity: 0, duration: 1 }, 1.4);
   return tl;
 }
@@ -208,7 +227,7 @@ function intro() {
 function scrollAnimations() {
   // hero: car drives away + parallax
   gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: 1 } })
-    .to('.car--hero, .beam', { x: () => window.innerWidth * 0.9, ease: 'power1.in' }, 0)
+    .to('.carwrap', { x: () => -window.innerWidth * 1.1, ease: 'power1.in' }, 0)
     .to('.hero__content', { yPercent: -25, opacity: 0, ease: 'none' }, 0)
     .to('.skyline--far', { yPercent: 18, ease: 'none' }, 0)
     .to('.moon', { yPercent: 80, ease: 'none' }, 0);
@@ -251,20 +270,16 @@ function scrollAnimations() {
 
   // fleet showcase (pinned on desktop)
   mm.add('(min-width: 761px)', () => {
-    const rims = $$('.car--fleet .rim');
-    const spin = { r: -900 };
-    const setRims = () => rims.forEach((r) => (r.style.transform = `rotate(${spin.r}deg)`));
     const tl = gsap.timeline({ scrollTrigger: { trigger: '.fleet', start: 'top top', end: '+=180%', pin: true, scrub: 1 } });
-    tl.from('.car--fleet', { xPercent: -130, ease: 'power3.out', duration: 1 }, 0)
-      .to(spin, { r: 0, ease: 'power3.out', duration: 1, onUpdate: setRims }, 0)
+    tl.from('.carimg--fleet', { scale: 0.45, yPercent: 25, opacity: 0, filter: 'blur(12px)', ease: 'power3.out', duration: 1 }, 0)
       .from('.fleet__bgword', { xPercent: -30, opacity: 0, duration: 1 }, 0)
       .from('.spot', { opacity: 0, scale: 0.5, duration: 0.8 }, 0.3)
       .from('.specs li', { y: 40, opacity: 0, stagger: 0.1, duration: 0.5 }, 0.5)
       .to('.fleet__bgword', { xPercent: -60, duration: 1 }, 1)
-      .to('.car--fleet', { scale: 1.08, duration: 1 }, 1);
+      .to('.carimg--fleet', { scale: 1.12, duration: 1 }, 1);
   });
   mm.add('(max-width: 760px)', () => {
-    gsap.from('.car--fleet', { xPercent: -110, duration: 1.6, ease: 'expo.out', scrollTrigger: { trigger: '.fleet__stage', start: 'top 80%' } });
+    gsap.from('.carimg--fleet', { scale: 0.6, opacity: 0, duration: 1.6, ease: 'expo.out', scrollTrigger: { trigger: '.fleet__stage', start: 'top 80%' } });
     gsap.from('.specs li', { y: 30, opacity: 0, stagger: 0.1, duration: 1, scrollTrigger: { trigger: '.specs', start: 'top 90%' } });
   });
 
